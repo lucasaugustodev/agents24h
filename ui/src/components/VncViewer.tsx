@@ -73,8 +73,24 @@ export function VncViewer({ ip, password }: VncViewerProps) {
     };
   }, [ip, password]);
 
+  const sendCtrlAltDel = () => {
+    if (rfbRef.current) {
+      rfbRef.current.sendCtrlAltDel();
+    }
+  };
+
   return (
     <div className="relative flex-1 flex flex-col">
+      {status === "connected" && (
+        <div className="absolute top-2 right-2 z-20 flex gap-2">
+          <button
+            onClick={sendCtrlAltDel}
+            className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded shadow-lg transition-colors"
+          >
+            Ctrl+Alt+Del
+          </button>
+        </div>
+      )}
       {status === "connecting" && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/80 z-10">
           <div className="text-center space-y-2">
