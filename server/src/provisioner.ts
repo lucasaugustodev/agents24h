@@ -26,27 +26,10 @@ function runPython(args: string[], env: Record<string, string>, timeout: number)
   });
 }
 
-function runBash(script: string, args: string[], timeout: number): Promise<{ stdout: string; stderr: string }> {
-  return new Promise((resolve, reject) => {
-    const child = spawn("bash", [script, ...args], {
-      timeout,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    let stdout = "";
-    let stderr = "";
-    child.stdout.on("data", (d: Buffer) => { stdout += d.toString(); });
-    child.stderr.on("data", (d: Buffer) => { stderr += d.toString(); });
-    child.on("close", (code) => {
-      if (code === 0) resolve({ stdout, stderr });
-      else reject(new Error(`Bash exited with code ${code}: ${stderr.slice(0, 1000)}`));
-    });
-    child.on("error", reject);
-  });
-}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const INSTALL_SCRIPT = path.resolve(__dirname, "../../scripts/provision-vm.py");
-const FIREWALL_SCRIPT = path.resolve(__dirname, "../../scripts/disable-firewall-rdp.sh");
+const FIREWALL_SCRIPT = path.resolve(__dirname, "../../scripts/disable-firewall-rdp.py");
 
 const POLL_INTERVAL = 15_000;
 const MAX_WAIT = 15 * 60_000;
@@ -167,16 +150,28 @@ export function startProvisioningWorker(db: Db) {
     const vmIp = serverspace.getPrimaryIp(server)!;
     const vmPass = server.password;
 
-    // Step 2: Disable Windows Firewall via RDP (ServerSpace only exposes 3389 initially)
+    // Step 2: Disable Windows Firewall via xfreerdp (ServerSpace only exposes 3389 initially)
     await updateVmStatus(vmId, "disable_firewall", 2);
-    console.log(`[Provisioner:SS] Disabling firewall via RDP on ${vmIp}...`);
+    console.log(`[Provisioner:SS] Disabling firewall via xfreerdp on ${vmIp}...`);
+
+    // Give VM extra time to fully boot before attempting RDP
+    console.log("[Provisioner:SS] Waiting 60s for VM to finish booting before RDP...");
+    await sleep(60_000);
     try {
-      const { stdout, stderr } = await runBash(FIREWALL_SCRIPT, [vmIp, server.login || "Administrator", vmPass], 300_000);
-      console.log(`[Provisioner:SS] Firewall script output:`, stdout.slice(-500));
-      if (stderr) console.warn(`[Provisioner:SS] Firewall stderr:`, stderr.slice(-300));
+      const { stdout, stderr } = await runPython(
+        [FIREWALL_SCRIPT, vmIp, server.login || "Administrator", vmPass],
+        {},
+        300_000,
+      );
+      console.log(`[Provisioner:SS] Firewall script stdout:`, stdout.slice(-500));
+      if (stderr) {
+        console.warn(`[Provisioner:SS] Firewall script stderr:`, stderr.slice(-300));
+      }
+      console.log("[Provisioner:SS] Firewall disabled — waiting 15s for WinRM...");
+      await sleep(15_000);
     } catch (err: any) {
       console.error(`[Provisioner:SS] Firewall disable failed:`, err.message?.slice(0, 500));
-      // Continue anyway - WinRM check will catch if it didn't work
+      // Continue anyway — WinRM check will catch failure
     }
 
     await doWinrmAndInstall(vmId, boardId, vmIp, vmPass);
