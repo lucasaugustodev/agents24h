@@ -1,42 +1,48 @@
 const BASE = "https://api.serverspace.com.br/api/v1";
 
 export interface ServerSpaceNic {
-  id: string;
+  id: number;
   ip_address: string;
   bandwidth_mbps?: number;
+  network_type?: string;
+}
+
+export interface ServerSpaceVolume {
+  id: number;
+  name: string;
+  size_mb: number;
 }
 
 export interface ServerSpaceServer {
   id: string;
   name: string;
-  /** "Active" | "Creating" | "Stopped" | etc. */
   state: string;
   is_power_on: boolean;
   login: string;
   password: string;
   nics: ServerSpaceNic[];
+  volumes: ServerSpaceVolume[];
   cpu: number;
   ram_mb: number;
-  boot_volume_size_mb: number;
   location_id: string;
-  image: string;
+  image_id: string;
 }
 
 export interface ServerSpaceTask {
   id: string;
-  is_completed: boolean;
-  is_success: boolean;
+  is_completed: string; // "InProgress" | "Completed" | "Error"
   server_id?: string;
+  location_id?: string;
   error?: string;
 }
 
 export interface CreateServerOpts {
   name: string;
   location_id: string;
-  image: string;
+  image_id: string;
   cpu: number;
   ram_mb: number;
-  boot_volume_size_mb: number;
+  volumes: { name: string; size_mb: number }[];
 }
 
 export class ServerSpaceClient {
@@ -67,16 +73,19 @@ export class ServerSpaceClient {
     return res.json() as Promise<T>;
   }
 
-  async createServer(opts: CreateServerOpts): Promise<ServerSpaceTask> {
-    return this.request<ServerSpaceTask>("POST", "/servers", opts);
+  async createServer(opts: CreateServerOpts): Promise<string> {
+    const data = await this.request<{ task_id: string }>("POST", "/servers", opts);
+    return data.task_id;
   }
 
   async getTask(taskId: string): Promise<ServerSpaceTask> {
-    return this.request<ServerSpaceTask>("GET", `/tasks/${taskId}`);
+    const data = await this.request<{ task: ServerSpaceTask }>("GET", `/tasks/${taskId}`);
+    return data.task;
   }
 
   async getServer(serverId: string): Promise<ServerSpaceServer> {
-    return this.request<ServerSpaceServer>("GET", `/servers/${serverId}`);
+    const data = await this.request<{ server: ServerSpaceServer }>("GET", `/servers/${serverId}`);
+    return data.server;
   }
 
   async deleteServer(serverId: string): Promise<void> {
@@ -84,53 +93,42 @@ export class ServerSpaceClient {
   }
 
   async listServers(): Promise<ServerSpaceServer[]> {
-    const data = await this.request<{ servers?: ServerSpaceServer[] } | ServerSpaceServer[]>("GET", "/servers");
-    // Handle both array and wrapped object responses
-    if (Array.isArray(data)) return data;
-    return (data as { servers?: ServerSpaceServer[] }).servers ?? [];
+    const data = await this.request<{ servers: ServerSpaceServer[] }>("GET", "/servers");
+    return data.servers ?? [];
   }
 
-  async powerAction(serverId: string, power: "on" | "off" | "reboot"): Promise<void> {
-    await this.request<void>("POST", `/servers/${serverId}/power`, { power });
-  }
-
-  // Legacy aliases kept for backwards compatibility
   async powerOn(serverId: string): Promise<void> {
-    return this.powerAction(serverId, "on");
+    await this.request<void>("POST", `/servers/${serverId}/power_on`);
   }
 
   async powerOff(serverId: string): Promise<void> {
-    return this.powerAction(serverId, "off");
+    await this.request<void>("POST", `/servers/${serverId}/power_off`);
   }
 
   async reboot(serverId: string): Promise<void> {
-    return this.powerAction(serverId, "reboot");
+    await this.request<void>("POST", `/servers/${serverId}/reboot`);
   }
 
-  /**
-   * Wait for a creation task to complete. Returns the server_id on success.
-   */
+  /** Wait for a creation task to complete. Returns the server_id. */
   async waitForTask(taskId: string, timeoutMs = 600_000, pollMs = 10_000): Promise<string> {
     const start = Date.now();
     while (Date.now() - start < timeoutMs) {
       const task = await this.getTask(taskId);
-      if (task.is_completed) {
-        if (!task.is_success) {
-          throw new Error(`ServerSpace task ${taskId} failed: ${task.error ?? "unknown"}`);
-        }
+      if (task.is_completed === "Completed") {
         if (!task.server_id) {
           throw new Error(`ServerSpace task ${taskId} completed but returned no server_id`);
         }
         return task.server_id;
+      }
+      if (task.is_completed === "Error") {
+        throw new Error(`ServerSpace task ${taskId} failed: ${task.error ?? "unknown"}`);
       }
       await new Promise<void>((r) => setTimeout(r, pollMs));
     }
     throw new Error(`ServerSpace task ${taskId} timed out after ${timeoutMs / 1000}s`);
   }
 
-  /**
-   * Returns the first NIC IP address, or null if no NICs are present.
-   */
+  /** Returns the first NIC IP address, or null. */
   getPrimaryIp(server: ServerSpaceServer): string | null {
     return server.nics?.[0]?.ip_address ?? null;
   }

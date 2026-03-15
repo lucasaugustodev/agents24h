@@ -90,17 +90,17 @@ export function createVmsRouter(db: Db, provisioner: Provisioner) {
         // ServerSpace flow
         const name = `hiveclip-${boardId.slice(0, 8)}`;
         console.log(`[Routes] Creating ServerSpace VM: ${name}`);
-        const task = await serverspace.createServer({
+        const taskId = await serverspace.createServer({
           name,
           location_id: SS_LOCATION,
-          image: SS_IMAGE,
+          image_id: SS_IMAGE,
           cpu: SS_CPU,
           ram_mb: SS_RAM,
-          boot_volume_size_mb: SS_DISK,
+          volumes: [{ name: "boot", size_mb: SS_DISK }],
         });
 
         // Wait for task to complete to get server_id
-        const serverId = await serverspace.waitForTask(task.id, 600_000);
+        const serverId = await serverspace.waitForTask(taskId, 600_000);
         const server = await serverspace.getServer(serverId);
         const ip = serverspace.getPrimaryIp(server);
 
