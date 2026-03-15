@@ -74,35 +74,63 @@ export function VncViewer({ ip, password, adminPassword }: VncViewerProps) {
     };
   }, [ip, password]);
 
+  const [loggingIn, setLoggingIn] = useState(false);
+
   const sendCtrlAltDel = () => {
-    if (rfbRef.current) {
-      rfbRef.current.sendCtrlAltDel();
-    }
+    rfbRef.current?.sendCtrlAltDel();
+  };
+
+  const typeString = (rfb: any, text: string, delay: number) => {
+    return new Promise<void>((resolve) => {
+      let i = 0;
+      const interval = setInterval(() => {
+        if (i >= text.length) {
+          clearInterval(interval);
+          resolve();
+          return;
+        }
+        const code = text.charCodeAt(i);
+        rfb.sendKey(code);
+        i++;
+      }, delay);
+    });
+  };
+
+  const autoLogin = async () => {
+    const rfb = rfbRef.current;
+    if (!rfb || !adminPassword) return;
+    setLoggingIn(true);
+    // 1. Send Ctrl+Alt+Del to get to login screen
+    rfb.sendCtrlAltDel();
+    // 2. Wait for login screen to appear
+    await new Promise((r) => setTimeout(r, 2500));
+    // 3. Type the password character by character
+    await typeString(rfb, adminPassword, 50);
+    // 4. Press Enter
+    await new Promise((r) => setTimeout(r, 300));
+    rfb.sendKey(0xff0d); // XK_Return
+    setLoggingIn(false);
   };
 
   return (
     <div className="relative flex-1 flex flex-col">
       {status === "connected" && (
         <div className="absolute top-2 right-2 z-20 flex items-center gap-2 bg-black/70 backdrop-blur-sm rounded-lg px-3 py-2">
-          {adminPassword && (
-            <div className="flex items-center gap-1.5 border-r border-white/20 pr-3 mr-1">
-              <span className="text-[10px] text-white/60">Password:</span>
-              <code className="text-xs text-yellow-300 font-mono select-all">{adminPassword}</code>
-              <button
-                onClick={() => navigator.clipboard.writeText(adminPassword)}
-                className="px-1.5 py-0.5 bg-white/10 hover:bg-white/20 text-white/80 text-[10px] rounded transition-colors"
-                title="Copy password"
-              >
-                Copy
-              </button>
-            </div>
-          )}
           <button
             onClick={sendCtrlAltDel}
-            className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded transition-colors"
+            className="px-3 py-1.5 bg-zinc-700 hover:bg-zinc-600 text-white text-xs font-medium rounded transition-colors"
           >
             Ctrl+Alt+Del
           </button>
+          {adminPassword && (
+            <button
+              onClick={autoLogin}
+              disabled={loggingIn}
+              className="px-3 py-1.5 bg-green-600 hover:bg-green-700 disabled:bg-green-800 disabled:opacity-60 text-white text-xs font-medium rounded transition-colors"
+            >
+              {loggingIn ? "Logging in..." : "Login"}
+            </button>
+          )}
         </div>
       )}
       {status === "connecting" && (
