@@ -16,9 +16,9 @@ const DEFAULT_REGION = "sao";
 const WINDOWS_PLAN = "vc2-2c-4gb";
 const STARTUP_SCRIPT_ID = "d2f602f1-11fa-4cf2-bc4f-e90998926898";
 
-// ServerSpace defaults
-const SS_LOCATION = "br1";
-const SS_IMAGE = "Windows-Server-2022-X64";
+// ServerSpace defaults (from API spec: location_id "br", image "Windows-Server 2022-X64")
+const SS_LOCATION = process.env.SS_LOCATION_ID || "br";
+const SS_IMAGE    = process.env.SS_IMAGE       || "Windows-Server 2022-X64";
 const SS_CPU = 2;
 const SS_RAM = 4096;
 const SS_DISK = 25600;
@@ -30,7 +30,7 @@ export function createVmsRouter(db: Db, provisioner: Provisioner) {
   const router = Router();
 
   router.get("/boards/:boardId/vm", requireAuth, async (req, res) => {
-    const [vm] = await db.select().from(vms).where(eq(vms.boardId, req.params.boardId)).limit(1);
+    const [vm] = await db.select().from(vms).where(eq(vms.boardId, req.params.boardId as string)).limit(1);
     if (!vm) {
       res.status(404).json({ error: "No VM provisioned yet" });
       return;
@@ -76,7 +76,7 @@ export function createVmsRouter(db: Db, provisioner: Provisioner) {
   //   2. VM_PROVIDER environment variable
   //   3. "vultr" (default)
   router.post("/boards/:boardId/vm/provision", requireAuth, async (req, res) => {
-    const { boardId } = req.params;
+    const boardId = req.params.boardId as string;
     const provider = (req.body?.provider as string) || process.env.VM_PROVIDER || "vultr";
 
     const existing = await db.select().from(vms).where(eq(vms.boardId, boardId)).limit(1);
@@ -169,7 +169,7 @@ export function createVmsRouter(db: Db, provisioner: Provisioner) {
   });
 
   router.post("/boards/:boardId/vm/start", requireAuth, async (req, res) => {
-    const [vm] = await db.select().from(vms).where(eq(vms.boardId, req.params.boardId)).limit(1);
+    const [vm] = await db.select().from(vms).where(eq(vms.boardId, req.params.boardId as string)).limit(1);
     if (!vm) throw notFound("No VM for this board");
     try {
       if (vm.provider === "serverspace" && vm.serverspaceServerId) {
@@ -184,7 +184,7 @@ export function createVmsRouter(db: Db, provisioner: Provisioner) {
   });
 
   router.post("/boards/:boardId/vm/stop", requireAuth, async (req, res) => {
-    const [vm] = await db.select().from(vms).where(eq(vms.boardId, req.params.boardId)).limit(1);
+    const [vm] = await db.select().from(vms).where(eq(vms.boardId, req.params.boardId as string)).limit(1);
     if (!vm) throw notFound("No VM for this board");
     try {
       if (vm.provider === "serverspace" && vm.serverspaceServerId) {
@@ -199,7 +199,7 @@ export function createVmsRouter(db: Db, provisioner: Provisioner) {
   });
 
   router.post("/boards/:boardId/vm/reboot", requireAuth, async (req, res) => {
-    const [vm] = await db.select().from(vms).where(eq(vms.boardId, req.params.boardId)).limit(1);
+    const [vm] = await db.select().from(vms).where(eq(vms.boardId, req.params.boardId as string)).limit(1);
     if (!vm) throw notFound("No VM for this board");
     try {
       if (vm.provider === "serverspace" && vm.serverspaceServerId) {
@@ -214,7 +214,7 @@ export function createVmsRouter(db: Db, provisioner: Provisioner) {
   });
 
   router.delete("/boards/:boardId/vm", requireAuth, async (req, res) => {
-    const [vm] = await db.select().from(vms).where(eq(vms.boardId, req.params.boardId)).limit(1);
+    const [vm] = await db.select().from(vms).where(eq(vms.boardId, req.params.boardId as string)).limit(1);
     if (!vm) throw notFound("No VM for this board");
     try {
       if (vm.provider === "serverspace" && vm.serverspaceServerId) {
@@ -264,7 +264,7 @@ export function createVmsRouter(db: Db, provisioner: Provisioner) {
   });
 
   router.post("/boards/:boardId/vm/link", requireAuth, async (req, res) => {
-    const { boardId } = req.params;
+    const boardId = req.params.boardId as string;
     const { vultrInstanceId } = req.body;
     if (!vultrInstanceId) {
       res.status(400).json({ error: "vultrInstanceId required" });
