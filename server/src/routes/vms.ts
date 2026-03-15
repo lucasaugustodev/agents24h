@@ -71,10 +71,13 @@ export function createVmsRouter(db: Db, provisioner: Provisioner) {
     res.json(vm);
   });
 
-  // Provision via Vultr (default)
+  // Provision a VM. Provider is determined by (in priority order):
+  //   1. req.body.provider (explicit from caller)
+  //   2. VM_PROVIDER environment variable
+  //   3. "vultr" (default)
   router.post("/boards/:boardId/vm/provision", requireAuth, async (req, res) => {
     const { boardId } = req.params;
-    const provider = (req.body?.provider as string) || "vultr";
+    const provider = (req.body?.provider as string) || process.env.VM_PROVIDER || "vultr";
 
     const existing = await db.select().from(vms).where(eq(vms.boardId, boardId)).limit(1);
     if (existing.length > 0) {
