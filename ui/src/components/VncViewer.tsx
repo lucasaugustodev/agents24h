@@ -5,9 +5,10 @@ import RFB from "@novnc/novnc/core/rfb.js";
 interface VncViewerProps {
   ip: string;
   password?: string;
+  adminPassword?: string;
 }
 
-export function VncViewer({ ip, password }: VncViewerProps) {
+export function VncViewer({ ip, password, adminPassword }: VncViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const rfbRef = useRef<any>(null);
   const [status, setStatus] = useState<"connecting" | "connected" | "disconnected" | "error">("connecting");
@@ -82,10 +83,23 @@ export function VncViewer({ ip, password }: VncViewerProps) {
   return (
     <div className="relative flex-1 flex flex-col">
       {status === "connected" && (
-        <div className="absolute top-2 right-2 z-20 flex gap-2">
+        <div className="absolute top-2 right-2 z-20 flex items-center gap-2 bg-black/70 backdrop-blur-sm rounded-lg px-3 py-2">
+          {adminPassword && (
+            <div className="flex items-center gap-1.5 border-r border-white/20 pr-3 mr-1">
+              <span className="text-[10px] text-white/60">Password:</span>
+              <code className="text-xs text-yellow-300 font-mono select-all">{adminPassword}</code>
+              <button
+                onClick={() => navigator.clipboard.writeText(adminPassword)}
+                className="px-1.5 py-0.5 bg-white/10 hover:bg-white/20 text-white/80 text-[10px] rounded transition-colors"
+                title="Copy password"
+              >
+                Copy
+              </button>
+            </div>
+          )}
           <button
             onClick={sendCtrlAltDel}
-            className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded shadow-lg transition-colors"
+            className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-medium rounded transition-colors"
           >
             Ctrl+Alt+Del
           </button>

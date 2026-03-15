@@ -59,7 +59,7 @@ export function DesktopPage() {
       </div>
       <div className="flex-1 bg-black flex">
         {vm?.ipAddress && vm.ipAddress !== "0.0.0.0" && vm.provisioningStep === "ready" ? (
-          <VncViewer ip={vm.ipAddress} password="hiveclip123" />
+          <VncViewer ip={vm.ipAddress} password="hiveclip123" adminPassword={vm.adminPassword} />
         ) : vm && vm.provisioningStep && vm.provisioningStep !== "error" ? (
           <div className="flex-1 flex items-center justify-center text-muted-foreground">
             <div className="text-center space-y-3">
@@ -85,7 +85,7 @@ export function DesktopPage() {
             <p>Provisioning failed. Check server logs for details.</p>
           </div>
         ) : vm?.ipAddress && vm.ipAddress !== "0.0.0.0" ? (
-          <VncViewer ip={vm.ipAddress} password="hiveclip123" />
+          <VncViewer ip={vm.ipAddress} password="hiveclip123" adminPassword={vm.adminPassword} />
         ) : (
           <div className="flex-1 flex items-center justify-center text-muted-foreground">
             <p>No VM provisioned. Go to the dashboard to provision one first.</p>
