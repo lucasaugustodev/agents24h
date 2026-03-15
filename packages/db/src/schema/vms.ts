@@ -7,7 +7,9 @@ export const vms = pgTable("vms", {
     .unique()
     .notNull()
     .references(() => boards.id, { onDelete: "cascade" }),
+  provider: text("provider").default("vultr"),
   vultrInstanceId: text("vultr_instance_id").unique(),
+  serverspaceServerId: text("serverspace_server_id"),
   region: text("region").notNull(),
   plan: text("plan").notNull(),
   os: text("os").notNull(),
