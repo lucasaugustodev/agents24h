@@ -6,7 +6,7 @@ let sql: ReturnType<typeof postgres> | null = null;
 
 export async function startDb() {
   const connectionString = process.env.DATABASE_URL
-    || `postgresql://postgres.whufzsdchvoteocbggdu:MmuvpWCofeutrcOM@aws-0-us-east-1.pooler.supabase.com:6543/postgres`;
+    || `postgresql://postgres:MmuvpWCofeutrcOM@db.whufzsdchvoteocbggdu.supabase.co:5432/postgres`;
   sql = postgres(connectionString, { ssl: 'require' });
   const db = drizzle(sql, { schema });
 
